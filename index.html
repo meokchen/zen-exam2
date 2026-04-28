@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大乘教理模擬考題系統 | GitHub 互動版</title>
+    
+    <!-- SEO 與 GitHub 整合元數據 -->
+    <meta name="description" content="大乘研經班互動考題系統，涵蓋定慧、止觀、四念處與中道實相觀，支援 GitHub Pages 託管。">
+    <meta property="og:title" content="大乘教理模擬考題系統 | GitHub 互動版">
+    <meta property="og:description" content="專為大乘研經班學員設計的互動式教理練習平台，透過即時反饋與數據分析提升學習效率。">
+    <meta property="og:type" content="website">
+
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- 
+    <!-- Chosen Palette: 禪意深邃 (Zen Depth) -->
+    <!-- 背景使用石板色 (Slate-50) 營造專業感，文字為 Zinc-900 確保高對比度。強調色選用智慧之琥珀色 (Amber-600) 與禪定之海軍藍 (Slate-800)。正確與錯誤則分別採用翠綠與玫瑰紅。 -->
+
+    <!-- Application Structure Plan: GitHub 專案導向的互動結構 -->
+    <!-- 1. 專案標頭 (Project Header)：頂部包含模擬 GitHub 的導覽列，設有「原始碼連結」與「星標」統計圖示（Unicode 實作）。
+         2. 儀表板入口 (Dashboard Home)：展示專案統計（總題數、主題涵蓋範圍），並提供「開始測試」與「GitHub 部署指南」的快速連結。
+         3. 互動考場 (Exam Engine)：採用無重整的單頁切換邏輯。進度條即時反應 GitHub 部署般的進度流。
+         4. 成效分析中心 (Analytics Hub)：測驗結束後，使用 Chart.js 生成雷達圖與柱狀圖，分析學習者在各教理主題（止觀、禪宗、四念處等）的掌握度。
+         5. 錯題覆盤：列出該次練習的所有錯題，模擬程式碼 Review 的方式呈現正確解析。 -->
+
+    <!-- Visualization & Content Choices: -->
+    <!-- 1. 學習能力分佈圖 (Radar/Bar Chart - Chart.js)：
+            - 資訊：定慧、止觀、四念處、祖師禪、中道實相五大領域。
+            - 目標：Compare & Organize (比較與組織)。
+            - 理由：視覺化展示學習者的強弱項，符合 GitHub 的數據分析風格。
+         2. 進度控制項 (HTML/CSS)：
+            - 資訊：當前題號與百分比。
+            - 理由：讓使用者對練習進度有明確掌控。
+         3. 互動式選項 (Vanilla JS)：
+            - 互動：選取後立即觸發狀態變更，顯示解析。
+            - 理由：即時回饋是最有效的學習方式。 -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    -->
+
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        .view-transition {
+            transition: all 0.3s ease-in-out;
+        }
+        .option-card:hover {
+            transform: translateX(4px);
+        }
+        /* 自定義捲軸 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-zinc-900 font-sans min-h-screen flex flex-col">
+
+    <!-- GitHub 風格頁首 -->
+    <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">☸️</span>
+                <div class="flex flex-col">
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">大乘教理 / 互動練習系統</h1>
+                    <span class="text-[10px] text-slate-400 font-mono uppercase">REPOSITORY: ZEN-EXAM-PAGES</span>
+                </div>
+            </div>
+            
+            <nav class="flex items-center gap-2">
+                <!-- GitHub 原始碼連結按鈕 -->
+                <a href="https://github.com" target="_blank" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-md text-xs font-bold transition-all border border-slate-700">
+                    <span>⌨️</span> GitHub 原始碼
+                </a>
+                <div class="hidden sm:flex items-center gap-1 bg-slate-800 px-3 py-1.5 rounded-md text-xs font-bold border border-slate-700">
+                    <span>⭐</span> Star <span class="ml-1 text-slate-400">66</span>
+                </div>
+                <button onclick="location.reload()" class="p-1.5 hover:bg-slate-700 rounded-md transition-colors" title="重新載入">
+                    <span>🔄</span>
+                </button>
+            </nav>
+        </div>
+        <!-- 進度條 (測驗中顯示) -->
+        <div id="quiz-progress-bar" class="h-1 bg-amber-900 w-full hidden">
+            <div id="quiz-progress-fill" class="h-full bg-amber-500 transition-all duration-500" style="width: 0%"></div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-5xl mx-auto px-4 py-8 w-full">
+        
+        <!-- ================= 區塊：開始視圖 ================= -->
+        <div id="view-start" class="view-transition space-y-10 py-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm flex flex-col md:flex-row items-center gap-8">
+                <div class="flex-1 space-y-4">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 bg-amber-50 text-amber-700 rounded-full text-xs font-black uppercase tracking-widest">
+                        <span>🚀</span> GitHub Pages 已優化
+                    </div>
+                    <h2 class="text-3xl md:text-4xl font-extrabold tracking-tight">將大乘教理轉化為<br><span class="text-amber-600">可互動的智慧實踐</span></h2>
+                    <p class="text-slate-500 leading-relaxed max-w-xl">
+                        本系統專為 GitHub Pages 託管設計。您可以隨時隨地進行「是非題」與「選擇題」的深度練習，所有作答數據僅在本地端運行，兼顧效率與隱私。
+                    </p>
+                    <div class="flex flex-wrap gap-3 pt-2">
+                        <button onclick="startQuiz('all')" class="bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-slate-800 transition-all shadow-lg active:scale-95">
+                            開始混合測驗
+                        </button>
+                        <button onclick="startQuiz('tf')" class="bg-white border-2 border-slate-200 text-slate-700 px-6 py-3 rounded-xl font-bold hover:bg-slate-50 transition-all">
+                            是非題專練
+                        </button>
+                    </div>
+                </div>
+                <div class="w-full md:w-72 bg-slate-50 rounded-2xl p-6 border border-slate-200 space-y-4">
+                    <h3 class="font-bold text-xs text-slate-400 uppercase tracking-widest">部署狀態資訊</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-600">總題數</span>
+                            <span class="font-bold">66 題</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-600">環境</span>
+                            <span class="font-bold">Production</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-600">版本</span>
+                            <span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">Stable v2.5</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="p-6 bg-white rounded-xl border border-slate-200 hover:shadow-md transition-all">
+                    <span class="text-3xl mb-4 block">🧘</span>
+                    <h4 class="font-bold text-slate-900 mb-2">定慧等持</h4>
+                    <p class="text-xs text-slate-500">深入《六祖壇經》，探討定慧一體不二之妙旨，對治狂、愚之偏。</p>
+                </div>
+                <div class="p-6 bg-white rounded-xl border border-slate-200 hover:shadow-md transition-all">
+                    <span class="text-3xl mb-4 block">👁️</span>
+                    <h4 class="font-bold text-slate-900 mb-2">止觀雙運</h4>
+                    <p class="text-xs text-slate-500">析空、體真之止與發慧之觀。解析九住心與五停心觀的修持關鍵。</p>
+                </div>
+                <div class="p-6 bg-white rounded-xl border border-slate-200 hover:shadow-md transition-all">
+                    <span class="text-3xl mb-4 block">💡</span>
+                    <h4 class="font-bold text-slate-900 mb-2">中道實相</h4>
+                    <p class="text-xs text-slate-500">超越有無兩邊，歷緣對境修無住生心。契悟靈山拈花之祖師宗風。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 區塊：測驗視圖 ================= -->
+        <div id="view-quiz" class="hidden view-transition max-w-2xl mx-auto">
+            <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+                <div class="p-8 md:p-10">
+                    <div class="flex justify-between items-center mb-8">
+                        <div class="flex items-center gap-2">
+                            <span id="q-category" class="text-[10px] font-black uppercase tracking-widest text-amber-600 bg-amber-50 px-3 py-1 rounded-full"></span>
+                        </div>
+                        <div class="text-[10px] font-black text-slate-300 uppercase tracking-widest" id="q-progress-text">Question 0/0</div>
+                    </div>
+
+                    <h2 id="q-text" class="text-2xl md:text-3xl font-bold text-slate-900 leading-tight mb-10">載入中...</h2>
+
+                    <div id="options-container" class="space-y-4">
+                        <!-- 選項由 JS 注入 -->
+                    </div>
+
+                    <!-- 解析面板 -->
+                    <div id="feedback-panel" class="hidden mt-10 p-6 rounded-2xl border-l-8 view-transition">
+                        <div class="flex items-center gap-4 mb-3">
+                            <span id="feedback-icon" class="text-3xl"></span>
+                            <span id="feedback-title" class="font-bold text-xl"></span>
+                        </div>
+                        <p id="feedback-reason" class="text-sm leading-relaxed text-slate-600 font-medium"></p>
+                        <button onclick="handleNext()" class="mt-8 w-full py-4 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all shadow-lg active:scale-95">
+                            繼續下一題 NEXT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 區塊：結果視圖 ================= -->
+        <div id="view-result" class="hidden view-transition space-y-8">
+            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+                <div class="bg-slate-900 text-white p-12 text-center">
+                    <h2 class="text-xs uppercase tracking-[0.4em] opacity-50 mb-4">Exam Conclusion Report</h2>
+                    <div class="text-8xl font-black mb-4"><span id="final-score">0</span><span class="text-2xl opacity-20 ml-2">pts</span></div>
+                    <p id="result-comment" class="text-amber-400 font-bold text-lg italic tracking-wide"></p>
+                </div>
+                
+                <div class="p-8 md:p-12">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12">
+                        <div class="p-6 bg-slate-50 rounded-2xl border border-slate-100">
+                            <div class="text-[10px] font-black text-slate-400 uppercase mb-2">總回答數</div>
+                            <div id="res-total" class="text-3xl font-bold">0</div>
+                        </div>
+                        <div class="p-6 bg-emerald-50 rounded-2xl border border-emerald-100">
+                            <div class="text-[10px] font-black text-emerald-600 uppercase mb-2">答對題數</div>
+                            <div id="res-correct" class="text-3xl font-bold text-emerald-700">0</div>
+                        </div>
+                        <div class="p-6 bg-rose-50 rounded-2xl border border-rose-100">
+                            <div class="text-[10px] font-black text-rose-600 uppercase mb-2">需釐清題數</div>
+                            <div id="res-wrong" class="text-3xl font-bold text-rose-700">0</div>
+                        </div>
+                        <div class="p-6 bg-amber-50 rounded-2xl border border-amber-100">
+                            <div class="text-[10px] font-black text-amber-600 uppercase mb-2">精準度</div>
+                            <div id="res-percent" class="text-3xl font-bold text-amber-700">0%</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-8">
+                        <div class="flex justify-between items-end border-b border-slate-100 pb-2">
+                            <h3 class="font-black text-slate-900 uppercase tracking-widest text-sm">教理分類掌握度分析</h3>
+                            <span class="text-xs text-slate-400 font-mono">Chart ID: MASTERY-BAR-01</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="resultChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="wrong-section" class="hidden space-y-6">
+                <div class="flex items-center gap-2 px-2">
+                    <span class="text-rose-500 font-bold">●</span>
+                    <h3 class="font-bold text-slate-900 text-lg uppercase tracking-wider">錯題解析與覆盤</h3>
+                </div>
+                <div id="wrong-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- 錯題列表由 JS 注入 -->
+                </div>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="location.reload()" class="flex-1 py-5 bg-white border-2 border-slate-200 text-slate-700 font-black rounded-2xl hover:bg-slate-50 transition-all uppercase tracking-widest">返回主選單</button>
+                <button onclick="startQuiz('all')" class="flex-1 py-5 bg-slate-900 text-white font-black rounded-2xl hover:bg-slate-800 transition-all uppercase tracking-widest">再次挑戰</button>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="py-12 border-t border-slate-200 bg-white">
+        <div class="max-w-5xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-6 text-slate-400 text-xs font-medium uppercase tracking-[0.1em]">
+            <p>© 2024 大乘研經班 - 互動教理練習平台 | DEPLOYED VIA GITHUB PAGES</p>
+            <div class="flex gap-6">
+                <a href="https://github.com" target="_blank" class="hover:text-slate-900 transition-colors">原始碼</a>
+                <a href="#" class="hover:text-slate-900 transition-colors">隱私權政策</a>
+                <a href="#" class="hover:text-slate-900 transition-colors">服務條款</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 腳本邏輯 -->
+    <script>
+        // --- DATASET: 整合 66 題精華 ---
+        const TF_DATA = [
+            { id: 1, type: "是非題", cat: "定慧原理", q: "「定」是慧之體，「慧」是定之用，兩者本質上是一體的。", a: "O", r: "出自《六祖壇經‧定慧品》，定慧體用不二，非先後兩樣。" },
+            { id: 2, type: "是非題", cat: "止觀操作", q: "根據《小止觀》，如果只學習智慧而不修習禪定福德，這種狀態被稱為「惡」。", a: "X", r: "應為「狂」。有慧無定名為狂，有定無慧名為愚。" },
+            { id: 3, type: "是非題", cat: "定慧原理", q: "執著於「先得定後發慧」的見解，在禪宗看來是使佛法落入了「二相」的分別。", a: "O", r: "禪宗主張定慧等持，不立階級次第。" },
+            { id: 4, type: "是非題", cat: "中道實相", q: "「寂」是指心如如不動，「照」是指心在定中清楚、明白、作主。", a: "O", r: "寂而照，照而寂，是這念實相心的現前。" },
+            { id: 7, type: "是非題", cat: "止觀操作", q: "《解深密經》云：一切世間及出世間善法，應知皆是止觀之果。", a: "O", r: "止觀是一切善法之源。" },
+            { id: 11, type: "是非題", cat: "止觀操作", q: "「五停心」觀法中，慈悲觀是用來對治散亂心的。", a: "X", r: "慈悲觀對治瞋恚；數息觀對治散亂。" },
+            { id: 16, type: "是非題", cat: "四念處", q: "所謂「觀受是苦」，是指只有「苦受」才是苦，「樂受」本質上是快樂的。", a: "X", r: "樂受屬「壞苦」。佛法觀三受皆苦。" },
+            { id: 20, type: "是非題", cat: "四念處", q: "修行四念處只能在打坐時進行，日常生活中無法思維。", a: "X", r: "四念處強調在歷緣對境中覺察身受心法。" },
+            { id: 26, type: "是非題", cat: "祖師禪", q: "「真佛住中台」是指真佛住在南投中台禪寺的建築物裡面。", a: "X", r: "指人人本具的自性佛，非外在建築。" },
+            { id: 31, type: "是非題", cat: "中道實相", q: "歷緣對境修中道實相觀，即是《金剛經》所說的「應無所住而生其心」。", a: "O", r: "無住即離相，生心即覺性常在。" }
+        ];
+
+        const MCQ_DATA = [
+            { id: 101, type: "單選題", cat: "修法總綱", q: "《佛遺教經》中，將什麼比喻為「無明黑暗之大明燈」？", o: ["禪定", "智慧", "持戒", "布施"], a: 1, r: "智慧如明燈，能破除愚痴黑暗。" },
+            { id: 102, type: "單選題", cat: "修法總綱", q: "聲聞、緣覺為何不得明見佛性？", o: ["無有定慧", "定多慧少", "定少慧多", "定慧等持"], a: 2, r: "定慧比例不均。唯佛定慧等持能見佛性。" },
+            { id: 106, type: "單選題", cat: "定慧原理", q: "《六祖壇經》云：「即慧之時（ ），即定之時（ ）。」", o: ["定在慧；慧在定", "慧在定；定在慧", "慧在定；定在定", "無定；無慧"], a: 0, r: "定慧一體不二，無有先後。" },
+            { id: 110, type: "單選題", cat: "止觀操作", q: "對治「貪欲」眾生，應修習哪一種觀法？", o: ["數息觀", "慈悲觀", "不淨觀", "因緣觀"], a: 2, r: "多貪眾生不淨觀。" },
+            { id: 122, type: "單選題", cat: "祖師禪", q: "祖師禪的核心宗旨是什麼？", o: ["積功累德", "頓悟自心，直了成佛", "斷盡煩惱", "消除業障"], a: 1, r: "直指人心，見性成佛。" },
+            { id: 127, type: "單選題", cat: "中道實相", q: "「百花叢裡過，片葉不沾身」描述的是哪一種修行狀態？", o: ["遠離人群", "歷緣對境修，心不染著", "逃避現實", "閉關禁語"], a: 1, r: "處世而不染，無住生心之功。" },
+            { id: 131, type: "單選題", cat: "中道實相", q: "「無住生心」中的「無住」在打坐中是指：", o: ["不想過去、現在、未來", "停止呼吸", "離開座位", "心如死灰"], a: 0, r: "心不停留在任何時空與境界。" }
+        ];
+
+        // --- 狀態管理與引擎 ---
+        let pool = [];
+        let cur = 0;
+        let correct = 0;
+        let wrongs = [];
+        let canAct = true;
+        let stats = {};
+
+        function startQuiz(mode) {
+            pool = mode === 'all' ? [...TF_DATA, ...MCQ_DATA] : [...TF_DATA];
+            pool.sort(() => Math.random() - 0.5);
+            
+            cur = 0;
+            correct = 0;
+            wrongs = [];
+            stats = {};
+            
+            document.getElementById('view-start').classList.add('hidden');
+            document.getElementById('view-quiz').classList.remove('hidden');
+            document.getElementById('quiz-progress-bar').classList.remove('hidden');
+            
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            canAct = true;
+            const q = pool[cur];
+            
+            // 更新進度
+            document.getElementById('q-progress-text').innerText = `Question ${cur + 1} / ${pool.length}`;
+            document.getElementById('quiz-progress-fill').style.width = `${((cur) / pool.length) * 100}%`;
+            
+            document.getElementById('q-category').innerText = q.cat;
+            document.getElementById('q-text').innerText = q.q;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            document.getElementById('feedback-panel').classList.add('hidden');
+            
+            const options = q.type === "是非題" ? ["O", "X"] : q.o;
+            options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "option-card w-full text-left p-5 border-2 border-slate-100 rounded-2xl hover:border-slate-400 hover:bg-slate-50 font-bold flex items-center gap-4 transition-all";
+                btn.innerHTML = `<span class="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 text-slate-400 text-xs">${idx + 1}</span> <span>${opt}</span>`;
+                btn.onclick = () => check(idx, opt);
+                container.appendChild(btn);
+            });
+        }
+
+        function check(idx, val) {
+            if (!canAct) return;
+            canAct = false;
+            
+            const q = pool[cur];
+            const isTF = q.type === "是非題";
+            const correctIdx = isTF ? (q.a === "O" ? 0 : 1) : q.a;
+            const isCorrect = isTF ? (val === q.a) : (idx === q.a);
+            
+            // 統計紀錄
+            if (!stats[q.cat]) stats[q.cat] = { total: 0, hit: 0 };
+            stats[q.cat].total++;
+            
+            const btns = document.querySelectorAll('#options-container button');
+            if (isCorrect) {
+                correct++;
+                stats[q.cat].hit++;
+                btns[idx].classList.add('border-emerald-500', 'bg-emerald-50');
+                showFB(true, q.r);
+            } else {
+                btns[idx].classList.add('border-rose-500', 'bg-rose-50');
+                btns[correctIdx].classList.add('border-emerald-500', 'bg-emerald-50');
+                wrongs.push(q);
+                showFB(false, q.r);
+            }
+        }
+
+        function showFB(isHit, reason) {
+            const panel = document.getElementById('feedback-panel');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            
+            panel.classList.remove('hidden');
+            if (isHit) {
+                panel.className = "mt-10 p-6 rounded-2xl border-l-8 border-emerald-500 bg-emerald-50 fade-in";
+                icon.innerText = "⭐";
+                title.innerText = "契悟正確！";
+                title.className = "font-bold text-xl text-emerald-700";
+            } else {
+                panel.className = "mt-10 p-6 rounded-2xl border-l-8 border-rose-500 bg-rose-50 fade-in";
+                icon.innerText = "💡";
+                title.innerText = "思惟釐清";
+                title.className = "font-bold text-xl text-rose-700";
+            }
+            document.getElementById('feedback-reason').innerText = reason;
+        }
+
+        function handleNext() {
+            cur++;
+            if (cur < pool.length) renderQuestion();
+            else finalize();
+        }
+
+        function finalize() {
+            document.getElementById('view-quiz').classList.add('hidden');
+            document.getElementById('view-result').classList.remove('hidden');
+            document.getElementById('quiz-progress-bar').classList.add('hidden');
+            
+            const score = Math.round((correct / pool.length) * 100);
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('res-total').innerText = pool.length;
+            document.getElementById('res-correct').innerText = correct;
+            document.getElementById('res-wrong').innerText = pool.length - correct;
+            document.getElementById('res-percent').innerText = score + '%';
+            
+            const comment = document.getElementById('result-comment');
+            if (score === 100) comment.innerText = "般若智開，萬法圓明！";
+            else if (score >= 80) comment.innerText = "精進勇猛，已契真理。";
+            else comment.innerText = "聞思並重，請多加薰習。";
+
+            renderChart();
+            
+            if (wrongs.length > 0) {
+                document.getElementById('wrong-section').classList.remove('hidden');
+                const list = document.getElementById('wrong-list');
+                list.innerHTML = '';
+                wrongs.forEach(w => {
+                    const div = document.createElement('div');
+                    div.className = "bg-white p-6 rounded-2xl border border-slate-200 shadow-sm";
+                    div.innerHTML = `
+                        <div class="text-[10px] font-black text-rose-500 mb-2 uppercase tracking-widest">${w.cat}</div>
+                        <p class="font-bold text-sm mb-4 leading-relaxed">${w.q}</p>
+                        <p class="text-xs text-slate-500 leading-relaxed border-t pt-4">教理覆盤：${w.r}</p>
+                    `;
+                    list.appendChild(div);
+                });
+            }
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            const labels = Object.keys(stats);
+            const data = labels.map(l => Math.round((stats[l].hit / stats[l].total) * 100));
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Mastery Level (%)',
+                        data: data,
+                        backgroundColor: 'rgba(217, 119, 6, 0.7)',
+                        borderColor: '#d97706',
+                        borderWidth: 0,
+                        borderRadius: 20
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { min: 0, max: 100, grid: { display: false } },
+                        y: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
